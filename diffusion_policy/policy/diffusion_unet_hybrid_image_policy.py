@@ -283,7 +283,7 @@ class DiffusionUnetHybridImagePolicy(BaseImagePolicy):
 
     def compute_loss(self, batch):
         # normalize input
-        assert 'valid_mask' not in batch
+        assert 'valid_mask' not in batch #两个Normal
         nobs = self.normalizer.normalize(batch['obs'])
         nactions = self.normalizer['action'].normalize(batch['action'])
         batch_size = nactions.shape[0]
@@ -297,8 +297,8 @@ class DiffusionUnetHybridImagePolicy(BaseImagePolicy):
         if self.obs_as_global_cond:
             # reshape B, T, ... to B*T
             this_nobs = dict_apply(nobs, 
-                lambda x: x[:,:self.n_obs_steps,...].reshape(-1,*x.shape[2:]))
-            nobs_features = self.obs_encoder(this_nobs)
+                lambda x: x[:,:self.n_obs_steps,...].reshape(-1,*x.shape[2:])) #注意，这里只获得前n_obs_steps个作为input!
+            nobs_features = self.obs_encoder(this_nobs) #出来变为torch.Size([4, 66])
             # reshape back to B, Do
             global_cond = nobs_features.reshape(batch_size, -1)
         else:
@@ -311,30 +311,30 @@ class DiffusionUnetHybridImagePolicy(BaseImagePolicy):
             trajectory = cond_data.detach()
 
         # generate impainting mask
-        condition_mask = self.mask_generator(trajectory.shape)
+        condition_mask = self.mask_generator(trajectory.shape) #上次看到这里
 
         # Sample noise that we'll add to the images
-        noise = torch.randn(trajectory.shape, device=trajectory.device)
+        noise = torch.randn(trajectory.shape, device=trajectory.device) #随机初始化，扰动模型以供学习
         bsz = trajectory.shape[0]
         # Sample a random timestep for each image
         timesteps = torch.randint(
             0, self.noise_scheduler.config.num_train_timesteps, 
             (bsz,), device=trajectory.device
-        ).long()
+        ).long() #随机sample一个时间步
         # Add noise to the clean images according to the noise magnitude at each timestep
         # (this is the forward diffusion process)
         noisy_trajectory = self.noise_scheduler.add_noise(
-            trajectory, noise, timesteps)
+            trajectory, noise, timesteps) #使用DDPM，自动计算DDPM
         
         # compute loss mask
-        loss_mask = ~condition_mask
+        loss_mask = ~condition_mask #全部都行
 
         # apply conditioning
         noisy_trajectory[condition_mask] = cond_data[condition_mask]
         
         # Predict the noise residual
         pred = self.model(noisy_trajectory, timesteps, 
-            local_cond=local_cond, global_cond=global_cond)
+            local_cond=local_cond, global_cond=global_cond) #g
 
         pred_type = self.noise_scheduler.config.prediction_type 
         if pred_type == 'epsilon':

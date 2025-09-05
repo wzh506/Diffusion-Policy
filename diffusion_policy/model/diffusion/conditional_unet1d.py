@@ -171,9 +171,9 @@ class ConditionalUnet1D(nn.Module):
         )
 
     def forward(self, 
-            sample: torch.Tensor, 
+            sample: torch.Tensor,  #观测数据
             timestep: Union[torch.Tensor, float, int], 
-            local_cond=None, global_cond=None, **kwargs):
+            local_cond=None, global_cond=None, **kwargs): #运动数据
         """
         x: (B,T,input_dim)
         timestep: (B,) or int, diffusion step
@@ -193,7 +193,7 @@ class ConditionalUnet1D(nn.Module):
         # broadcast to batch dimension in a way that's compatible with ONNX/Core ML
         timesteps = timesteps.expand(sample.shape[0])
 
-        global_feature = self.diffusion_step_encoder(timesteps)
+        global_feature = self.diffusion_step_encoder(timesteps) #装神弄鬼，就是一个time embedding
 
         if global_cond is not None:
             global_feature = torch.cat([
